@@ -1,6 +1,4 @@
 import * as C from './core.mjs';
-import { load, save, onOtherTab } from './store.mjs';
-import { sampleData } from './sample.mjs';
 
 const $ = (s) => document.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10,9 +8,8 @@ const now = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const mm = (m) => `${m.slice(5)}/${m.slice(0, 4)}`;
 
-let first = { error: '' };
 let data = C.emptyData();
-// mode: 'gate' (màn hình vào), 'demo' (dữ liệu mẫu trên máy này), 'cloud' (Firebase)
+// mode: 'gate' (màn hình vào), 'cloud' (đã vào, dữ liệu trên Firebase)
 const me = { mode: 'gate', role: '', email: '' };
 let cloud = null; let users = []; let gateMsg = 'Đang kết nối…';
 const PAY_VIEWS = ['pay-01', 'pay-02'];
@@ -24,7 +21,6 @@ function may(act, x = {}) {
     if ((act === 'payroll' || x.kind === 'salary' || ['payslips', 'employees', 'accounts'].includes(x.col)) && !pay()) return false;
     if (act === 'del' && x.col === 'projects' && !pay()) return false;
   }
-  if (['blank', 'sample'].includes(act)) return me.mode === 'demo';
   if (act === 'backup') return pay();
   if (['restore', 'userAdd', 'userDel'].includes(act)) return me.role === 'owner';
   return true;
@@ -41,7 +37,7 @@ const NAV = [
   ['03_FIN_PROJECT INCOME', [['proj-01', 'Đợt thu dự án', 'PROJ_FIN_01_PAYMENT & COLLECTION'], ['proj-02', 'Phải thu theo dự án', 'PROJ_FIN_02_PROJECT_RECEIVABLE']]],
   ['Thiết lập', [['danh-muc', 'Dự án, nhân viên, quỹ', ''], ['du-lieu', 'Sao lưu dữ liệu', ''], ['nguoi-dung', 'Người dùng và quyền', '']]],
 ];
-const allowed = (id) => !(PAY_VIEWS.includes(id) && !pay()) && !(id === 'nguoi-dung' && !(me.role === 'owner' && me.mode === 'cloud')) && !(id === 'du-lieu' && !pay());
+const allowed = (id) => !(PAY_VIEWS.includes(id) && !pay()) && !(id === 'nguoi-dung' && me.role !== 'owner') && !(id === 'du-lieu' && !pay());
 const route = () => { const r = location.hash.slice(1); return VIEWS[r] && allowed(r) ? r : 'tong-hop'; };
 
 /* ---------- mảnh giao diện ---------- */
@@ -158,9 +154,8 @@ const VIEWS = {
       + block('accounts', 'Quỹ và tài khoản', [['Tên'], ['Số dư ban đầu', 'n']], (x) => [esc(x.name), fmt(x.opening)]) };
   },
   'du-lieu'() {
-    return { html: top('Sao lưu dữ liệu', me.mode === 'cloud' ? 'Dữ liệu lưu trên Firebase và tự đồng bộ. Bản sao lưu dùng khi cần phục hồi.' : 'Dữ liệu mẫu chỉ lưu trên trình duyệt này')
-      + `<section class="card"><h3>Sao lưu và phục hồi</h3><p>Tệp sao lưu có cả lương. Cất ở nơi riêng tư, không đưa lên GitHub.</p><div class="acts">${btn('backup', 'Tải bản sao lưu', {}, 'main')}${btn('restore', 'Phục hồi từ tệp')}</div><input type="file" id="file" accept="application/json,.json" hidden></section>`
-      + (me.mode !== 'demo' ? '' : `<section class="card"><h3>Làm lại từ đầu</h3><p>Hai nút này thay toàn bộ dữ liệu đang có.</p><div class="acts">${btn('blank', 'Xóa hết, bắt đầu trống', {}, 'bad')}${btn('sample', 'Nạp lại dữ liệu mẫu', {}, 'bad')}</div></section>`) };
+    return { html: top('Sao lưu dữ liệu', 'Dữ liệu lưu trên Firebase và tự đồng bộ. Bản sao lưu dùng khi cần phục hồi.')
+      + `<section class="card"><h3>Sao lưu và phục hồi</h3><p>Tệp sao lưu có cả lương. Cất ở nơi riêng tư, không đưa lên GitHub.</p><div class="acts">${btn('backup', 'Tải bản sao lưu', {}, 'main')}${btn('restore', 'Phục hồi từ tệp')}</div><input type="file" id="file" accept="application/json,.json" hidden></section>` };
   },
   'nguoi-dung'() {
     return { html: top('Người dùng và quyền', 'Thêm email Google của người cần vào app', btn('userAdd', 'Thêm người', {}, 'main'))
@@ -176,27 +171,22 @@ let view;
 function gate() {
   document.body.classList.add('gate'); $('#nav').innerHTML = '';
   const noRole = me.email && !me.role;
-  $('#main').innerHTML = `<section class="card door"><h1>Finance</h1><p>Thu chi, công nợ, lương và tiền thu dự án</p>${gateMsg ? `<p class="msg" role="status">${esc(gateMsg)}</p>` : ''}${noRole ? `<p>Tài khoản <b>${esc(me.email)}</b> chưa được cấp quyền. Hãy gửi email này cho chủ sở hữu để được thêm vào.</p>` : ''}<div class="acts">${me.email ? btn('logout', 'Đổi tài khoản', {}, 'main') : btn('login', 'Đăng nhập bằng Google', {}, 'main')}${btn('demo', 'Xem thử dữ liệu mẫu')}</div></section>`;
+  $('#main').innerHTML = `<section class="card door"><h1>Finance</h1><p>Thu chi, công nợ, lương và tiền thu dự án</p>${gateMsg ? `<p class="msg" role="status">${esc(gateMsg)}</p>` : ''}${noRole ? `<p>Tài khoản <b>${esc(me.email)}</b> chưa được cấp quyền. Hãy gửi email này cho chủ sở hữu để được thêm vào.</p>` : ''}<div class="acts">${me.email ? btn('logout', 'Đổi tài khoản', {}, 'main') : btn('login', 'Đăng nhập bằng Google', {}, 'main')}</div></section>`;
 }
 function render() {
   if (me.mode === 'gate') return gate();
   document.body.classList.remove('gate');
   const r = route(); view = VIEWS[r]();
-  $('#nav').innerHTML = `<div class="brand">Finance</div><div class="ver">${me.mode === 'demo' ? 'Bản xem thử V0.2' : `${esc(me.email)}<br>${esc(C.ROLES[me.role])}`}</div>${NAV.map(([h, all]) => [h, all.filter(([id]) => allowed(id))]).filter(([, l]) => l.length).map(([h, l]) => `${h ? `<h2>${esc(h)}</h2>` : ''}${l.map(([id, t, s]) => `<a href="#${id}" ${id === r ? 'aria-current="page"' : ''}>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</a>`).join('')}`).join('')}<div class="who">${me.mode === 'demo' ? btn('leave', 'Đăng nhập dùng thật', {}, 'sm') : btn('logout', 'Đăng xuất', {}, 'sm')}</div>`;
-  $('#main').innerHTML = (data.sample ? `<div class="note"><span>Đang xem <b>dữ liệu mẫu</b>, không phải số liệu thật.</span>${btn('blank', 'Xóa mẫu, nhập số liệu của tôi', {}, 'sm')}</div>` : '')
-    + (me.mode === 'cloud' && !data.accounts.length ? `<div class="note"><span>Chưa có quỹ nào. ${pay() ? 'Hãy vào <a href="#danh-muc">Dự án, nhân viên, quỹ</a> để thêm quỹ trước khi ghi thu chi.' : 'Hãy nhờ kế toán thêm quỹ trước.'}</span></div>` : '')
+  $('#nav').innerHTML = `<div class="brand">Finance</div><div class="ver">${esc(me.email)}<br>${esc(C.ROLES[me.role])}</div>${NAV.map(([h, all]) => [h, all.filter(([id]) => allowed(id))]).filter(([, l]) => l.length).map(([h, l]) => `${h ? `<h2>${esc(h)}</h2>` : ''}${l.map(([id, t, s]) => `<a href="#${id}" ${id === r ? 'aria-current="page"' : ''}>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</a>`).join('')}`).join('')}<div class="who">${btn('logout', 'Đăng xuất', {}, 'sm')}</div>`;
+  $('#main').innerHTML = (!data.accounts.length ? `<div class="note"><span>Chưa có quỹ nào. ${pay() ? 'Hãy vào <a href="#danh-muc">Dự án, nhân viên, quỹ</a> để thêm quỹ trước khi ghi thu chi.' : 'Hãy nhờ kế toán thêm quỹ trước.'}</span></div>` : '')
     + (!pay() && ['tong-hop', 'thu-chi'].includes(r) ? '<div class="note"><span>Số liệu trên trang này <b>chưa gồm các khoản lương</b>, vì tài khoản của bạn không có quyền xem lương. Số dư vì vậy có thể cao hơn thực tế.</span></div>' : '') + view.html;
   const ch = $('.chart'); if (ch) ch.scrollLeft = +now().slice(5, 7) > 6 ? ch.scrollWidth : 0;
 }
 let toastTimer;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 3500); }
 function commit(msg) {
-  if (me.mode === 'cloud') {
-    const p = cloud.saveCloud(data); render(); toast(navigator.onLine ? 'Đang lưu…' : 'Đang mất mạng. Giữ trang mở, app sẽ lưu khi có mạng.');
-    p.then(() => toast(msg), (e) => { console.error(e); data = cloud.reload(); render(); toast(e.code === 'permission-denied' ? 'Chưa lưu được: máy chủ từ chối. Kiểm tra quyền và luật Firestore.' : 'Chưa lưu được. Hãy kiểm tra mạng rồi thử lại.'); });
-    return;
-  }
-  const ok = save(data); render(); toast(ok ? msg : 'Chưa lưu được: trình duyệt chặn hoặc hết bộ nhớ.');
+  const p = cloud.saveCloud(data); render(); toast(navigator.onLine ? 'Đang lưu…' : 'Đang mất mạng. Giữ trang mở, app sẽ lưu khi có mạng.');
+  p.then(() => toast(msg), (e) => { console.error(e); data = cloud.reload(); render(); toast(e.code === 'permission-denied' ? 'Chưa lưu được: máy chủ từ chối. Kiểm tra quyền và luật Firestore.' : 'Chưa lưu được. Hãy kiểm tra mạng rồi thử lại.'); });
 }
 
 /* ---------- biểu mẫu ---------- */
@@ -286,7 +276,6 @@ function download(name, text, type) { const a = document.createElement('a'); a.h
 const replaceAll = (d, msg) => { data = d; ui.project = ''; ui.open.clear(); commit(msg); };
 
 const goGate = (msg = '') => { me.mode = 'gate'; gateMsg = msg; data = C.emptyData(); if ($('#dlg').open) $('#dlg').close(); render(); };
-const mode = { get: () => { try { return localStorage.getItem('finance-mode'); } catch { return null; } }, set: (v) => { try { v ? localStorage.setItem('finance-mode', v) : localStorage.removeItem('finance-mode'); } catch { /* bỏ qua */ } } };
 const ROLE_OPTS = Object.entries(C.ROLES).filter(([k]) => k !== 'owner');
 
 const ACT = {
@@ -299,8 +288,6 @@ const ACT = {
     }
   },
   logout: () => { if (cloud.pendingWrites()) return toast('Đang lưu dở, hãy đợi xong rồi đăng xuất.'); cloud.logout(); },
-  demo: () => { mode.set('demo'); startDemo(); },
-  leave: () => { mode.set(''); location.reload(); },
   userAdd: (d) => { const u = users.find((x) => x.id === d.id); form(u ? 'Sửa quyền' : 'Thêm người', u ? u.id : 'Người này đăng nhập bằng đúng email Google đã thêm.', [...(u ? [] : [{ k: 'email', label: 'Email Google', req: 1, wide: 1 }]), { k: 'name', label: 'Tên' }, { k: 'role', label: 'Vai trò', type: 'select', options: ROLE_OPTS }], u || { role: 'xem' }, (v) => {
     const email = u ? u.id : v.email.toLowerCase();
     if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) return 'Email chưa đúng.';
@@ -328,8 +315,6 @@ const ACT = {
   copy: async () => { try { await navigator.clipboard.writeText(C.toTSV(view.out)); toast('Đã chép. Mở Google Sheets và dán vào ô A1.'); } catch { toast('Trình duyệt chặn sao chép. Hãy dùng “Tải CSV”.'); } },
   backup: () => download(`finance-sao-luu-${now()}.json`, JSON.stringify(data, null, 1), 'application/json'),
   restore: () => $('#file').click(),
-  blank: () => confirmBox('Xóa toàn bộ dữ liệu?', 'App sẽ trống, chỉ còn hai quỹ Ngân hàng và Tiền mặt với số dư 0. Không thể hoàn tác nếu chưa sao lưu.', 'Xóa hết', () => replaceAll({ ...C.emptyData(), accounts: [{ id: uid(), name: 'Ngân hàng', opening: 0 }, { id: uid(), name: 'Tiền mặt', opening: 0 }] }, 'Đã xóa. Bắt đầu từ mục “Dự án, nhân viên, quỹ”.')),
-  sample: () => confirmBox('Nạp lại dữ liệu mẫu?', 'Dữ liệu đang có sẽ bị thay. Không thể hoàn tác nếu chưa sao lưu.', 'Nạp mẫu', () => replaceAll({ ...sampleData(now()), sample: true }, 'Đã nạp dữ liệu mẫu.')),
 };
 
 /* ---------- sự kiện ---------- */
@@ -341,8 +326,7 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'file' && e.target.files[0]) {
     let d; try { d = JSON.parse(await e.target.files[0].text()); } catch { d = null; }
     e.target.value = ''; const bad = C.checkBackup(d); if (bad) return toast(bad);
-    delete d.sample;
-    confirmBox('Phục hồi bản sao lưu?', `Bản này có ${d.transactions.length} giao dịch và ${d.projects.length} dự án. Toàn bộ dữ liệu đang có${me.mode === 'cloud' ? ', của mọi người dùng,' : ''} sẽ bị thay.`, 'Phục hồi', () => replaceAll(d, 'Đã phục hồi.'));
+    confirmBox('Phục hồi bản sao lưu?', `Bản này có ${d.transactions.length} giao dịch và ${d.projects.length} dự án. Toàn bộ dữ liệu đang có, của mọi người dùng, sẽ bị thay.`, 'Phục hồi', () => replaceAll(d, 'Đã phục hồi.'));
   }
 });
 document.addEventListener('toggle', (e) => { const id = e.target.dataset?.id; if (id) ui.open[e.target.open ? 'add' : 'delete'](id); }, true);
@@ -351,15 +335,9 @@ document.addEventListener('pointermove', (e) => tip(e.target.closest?.('[data-ti
 document.addEventListener('focusin', (e) => { const g = e.target.closest('[data-tip]'); if (g) { const r = g.getBoundingClientRect(); tip(g, r.x, r.y + 40); } else tip(); });
 $('#menuBtn').addEventListener('click', () => { const o = $('#nav').classList.toggle('open'); $('#menuBtn').setAttribute('aria-expanded', o); });
 addEventListener('hashchange', () => { $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false'); render(); scrollTo(0, 0); $('#main').focus({ preventScroll: true }); });
-onOtherTab(() => { if (me.mode !== 'demo') return; const l = load(); if (l.data) { $('#dlg').close(); data = l.data; render(); toast('Đã cập nhật theo thay đổi ở tab khác.'); } });
 addEventListener('beforeunload', (e) => { if (cloud?.pendingWrites()) e.preventDefault(); });
 
 /* ---------- khởi động ---------- */
-function startDemo() {
-  first = load(); Object.assign(me, { mode: 'demo', role: 'owner', email: '' });
-  data = first.data || { ...sampleData(now()), sample: true };
-  render(); if (first.error) toast(first.error);
-}
 /** Vẽ lại khi có dữ liệu mới từ máy khác, giữ nguyên ô đang gõ. */
 function refreshLive() {
   const a = document.activeElement; const k = a?.dataset?.ui; const pos = k === 'q' ? a.selectionStart : null;
@@ -371,7 +349,6 @@ async function startCloud() {
   try { cloud = await import('./cloud.mjs'); } catch (e) { console.error(e); return goGate('Không tải được Firebase. Hãy kiểm tra mạng rồi tải lại trang.'); }
   const fail = (e) => { console.error(e); goGate(e.code === 'permission-denied' ? 'Máy chủ từ chối đọc dữ liệu. Chủ sở hữu cần dán firestore.rules vào Firebase rồi bấm Publish.' : e.code === 'not-found' || e.code === 'failed-precondition' ? 'Firebase chưa tạo Firestore Database.' : `Không đọc được dữ liệu (${e.code || 'lỗi lạ'}).`); };
   cloud.watchUser((u) => {
-    if (me.mode === 'demo') return;
     Object.assign(me, { email: u?.email || '', role: C.ROLES[u?.role] ? u.role : '' }); users = [];
     if (!me.role) return goGate('');
     goGate('Đang tải dữ liệu…');
@@ -379,4 +356,4 @@ async function startCloud() {
     if (me.role === 'owner') cloud.watchUsers((l) => { users = l; if (me.mode === 'cloud' && route() === 'nguoi-dung') render(); }, fail);
   }, fail);
 }
-if (mode.get() === 'demo') startDemo(); else startCloud();
+startCloud();

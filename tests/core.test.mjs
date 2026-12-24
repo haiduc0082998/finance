@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../js/core.mjs';
-import { sampleData } from '../js/sample.mjs';
+import { sampleData } from './sample.mjs';
 const T = '2026-12-24';
 
 test('đọc số tiền kiểu Việt Nam, từ chối số mơ hồ', () => {

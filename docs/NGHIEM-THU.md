@@ -1,6 +1,6 @@
-# Phiếu nghiệm thu – Finance V0.2
+# Phiếu nghiệm thu – Finance V0.3
 
-Mở trang, bấm **Xem thử dữ liệu mẫu** để thử mục 1–9. Mục 10–11 cần đăng nhập. Ghi **Đạt** hoặc **Cần sửa** và nhận xét, rồi gửi lại cho Hải Đức. Không ghi số liệu thật vào phiếu này.
+Đăng nhập bằng tài khoản Google đã được chủ sở hữu cấp quyền. Trước khi thử, thêm quỹ, dự án và nhân viên ở mục **Dự án, nhân viên, quỹ**. Ghi **Đạt** hoặc **Cần sửa** và nhận xét, rồi gửi lại cho Hải Đức. Không ghi số liệu thật vào phiếu này.
 
 | STT | Việc cần thử | Kết quả mong đợi | Đạt / Cần sửa | Nhận xét |
 |---|---|---|---|---|

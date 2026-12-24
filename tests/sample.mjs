@@ -1,5 +1,5 @@
-// Dữ liệu MẪU để nghiệm thu. Tên và số tiền đều là bịa, không phải số liệu thật.
-import { emptyData } from './core.mjs';
+// Dữ liệu bịa, chỉ dùng cho kiểm thử. App không nạp tệp này.
+import { emptyData } from '../js/core.mjs';
 
 export function sampleData(today) {
   const day = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);

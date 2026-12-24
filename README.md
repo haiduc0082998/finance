@@ -2,7 +2,7 @@
 
 Web quản lý thu chi, công nợ, lương và tiền thu dự án. HTML/CSS/JS thuần, không cần cài gói.
 
-**Bản hiện tại: V0.2 (nghiệm thu).** Đăng nhập Google, phân quyền, dữ liệu đồng bộ qua Firebase `finance-b5abd`. Nút “Xem thử dữ liệu mẫu” chạy riêng trên máy người xem, không đụng dữ liệu thật.
+**Bản hiện tại: V0.3 (nghiệm thu).** Đăng nhập Google, phân quyền, dữ liệu đồng bộ qua Firebase `finance-b5abd`. App bắt đầu trống, không có dữ liệu mẫu.
 
 - Yêu cầu: [docs/YEU-CAU.md](docs/YEU-CAU.md)
 - Phiếu nghiệm thu: [docs/NGHIEM-THU.md](docs/NGHIEM-THU.md)
@@ -42,10 +42,8 @@ Yêu cầu → Code → Đẩy lên GitHub → Khách nghiệm thu → Khách g�
 
 - `js/core.mjs`: công thức và kiểm tra số liệu
 - `js/cloud.mjs`, `js/firebase-config.mjs`: đăng nhập và đồng bộ Firebase
-- `js/store.mjs`: nơi lưu của bản xem thử
 - `firestore.rules`: luật phân quyền trên máy chủ
 - `js/app.mjs`: giao diện
-- `js/sample.mjs`: dữ liệu mẫu, tên và số tiền đều bịa
 - `tests/`: chạy `node --test tests/*.test.mjs`
 
 ## Lưu ý
