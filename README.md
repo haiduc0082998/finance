@@ -9,8 +9,7 @@ Web quản lý thu chi, công nợ, lương và tiền thu dự án. HTML/CSS/JS
 
 ## Mở trang
 
-GitHub repo → Settings → Pages → Deploy from a branch → `main` / `(root)` → Save.
-Trang sẽ ở https://haiduc0082998.github.io/finance/
+Trang: https://haiduc0082998.github.io/finance/ (GitHub Pages, nhánh `main`, thư mục `/ (root)`). Mỗi lần đẩy code lên `main`, trang tự cập nhật sau khoảng vài phút.
 
 Chạy trên máy: `python3 -m http.server`, rồi mở http://localhost:8000 (mở thẳng `index.html` sẽ không chạy).
 
