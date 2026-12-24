@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Vai trò: chủ sở hữu (email cố định bên dưới) | ketoan | thuchi | xem
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && email() in ['haiduct552@gmail.com']; }
+    function me() { return /databases/$(database)/documents/users/$(email()); }
+    function hasRole(roles) { return signedIn() && exists(me()) && get(me()).data.role in roles; }
+
+    function canRead() { return isOwner() || hasRole(['ketoan', 'thuchi', 'xem']); }
+    function canEdit() { return isOwner() || hasRole(['ketoan', 'thuchi']); }
+    function canPay()  { return isOwner() || hasRole(['ketoan']); }
+
+    // Mỗi dòng ghi phải mang đúng tên người ghi và giờ máy chủ.
+    function stamped() {
+      let d = request.resource.data;
+      return d.by == email() && d.at == request.time;
+    }
+    function money(v) { return v is int && v > 0 && v <= 1000000000000; }
+    function goodTx() {
+      let d = request.resource.data;
+      return money(d.amount) && d.type in ['thu', 'chi']
+        && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.accountId is string && d.category is string && d.category.size() > 0;
+    }
+
+    match /users/{userEmail} {
+      allow get: if isOwner() || (signedIn() && userEmail == email());
+      allow list, delete: if isOwner();
+      allow create, update: if isOwner() && userEmail == userEmail.lower()
+        && request.resource.data.keys().hasOnly(['role', 'name'])
+        && request.resource.data.role in ['ketoan', 'thuchi', 'xem']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 200;
+    }
+
+    // Thu chi chung: người không có quyền lương vẫn xem được, nên không được chứa khoản lương.
+    match /transactions/{id} {
+      allow read: if canRead();
+      allow create, update: if canEdit() && stamped() && goodTx() && request.resource.data.refKind != 'salary';
+      allow delete: if canEdit();
+    }
+    match /installments/{id} {
+      allow read: if canRead();
+      allow create, update: if canEdit() && stamped() && money(request.resource.data.amount);
+      allow delete: if canEdit();
+    }
+    match /payables/{id} {
+      allow read: if canRead();
+      allow create, update: if canEdit() && stamped() && money(request.resource.data.amount);
+      allow delete: if canEdit();
+    }
+    match /projects/{id} {
+      allow read: if canRead();
+      allow create, update: if canEdit() && stamped();
+      allow delete: if canPay();
+    }
+    match /accounts/{id} {
+      allow read: if canRead();
+      allow create, update: if canPay() && stamped();
+      allow delete: if canPay();
+    }
+
+    // Dữ liệu lương: chỉ chủ sở hữu và kế toán.
+    match /salaryTx/{id} {
+      allow read, delete: if canPay();
+      allow create, update: if canPay() && stamped() && goodTx();
+    }
+    match /payslips/{id} {
+      allow read, delete: if canPay();
+      allow create, update: if canPay() && stamped();
+    }
+    match /employees/{id} {
+      allow read, delete: if canPay();
+      allow create, update: if canPay() && stamped();
+    }
+    // Mọi đường dẫn khác bị từ chối mặc định.
+  }
+}

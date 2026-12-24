@@ -21,6 +21,11 @@ Nhận ngày 24/12/2026.
 | 3.3.2 | PROJ_FIN_02_PROJECT_RECEIVABLE | Phải thu theo dự án | Có, chờ khách bổ sung nội dung |
 | – | Dùng cùng ClickUp và Google Sheets | Tải CSV, Chép sang Sheets | Một phần: chỉ xuất ra, chưa nối tự động |
 
+## Đã thêm ở V0.2
+
+- Đăng nhập Google, bốn vai trò, lương chỉ hiện với chủ sở hữu và kế toán (cần khách xác nhận cách chia vai trò).
+- Dữ liệu đồng bộ giữa các máy.
+
 ## Cách tính đang dùng (cần khách xác nhận)
 
 - Mọi khoản thu, trả, chi lương đều ghi vào một sổ thu chi chung. Các bảng khác tính từ sổ này.
@@ -32,6 +37,5 @@ Nhận ngày 24/12/2026.
 
 ## Chưa làm
 
-- Đăng nhập, phân quyền, đồng bộ (chờ dự án Firebase riêng). Lương là dữ liệu nhạy cảm nên phải có phân quyền trước khi nhiều người dùng số liệu thật.
 - Nối tự động với ClickUp và Google Sheets (chờ khách chốt chiều đồng bộ).
 - Nhập dữ liệu có sẵn từ Google Sheets.

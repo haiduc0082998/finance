@@ -46,7 +46,8 @@ export function status(data, kind, item, today) {
   const paid = settled(data, kind, item.id);
   const left = amount - paid;
   let state = 'open';
-  if (left <= 0) state = 'done';
+  if (left < 0) state = 'over';
+  else if (left === 0) state = 'done';
   else if (item.due && item.due < today) state = 'late';
   else if (paid > 0) state = 'part';
   const daysLate = state === 'late' ? Math.round((Date.parse(today) - Date.parse(item.due)) / 864e5) : 0;
@@ -157,3 +158,42 @@ const cell = (v) => {
 };
 export const toCSV = (rows) => '\ufeff' + rows.map((r) => r.map((v) => { const s = cell(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\r\n');
 export const toTSV = (rows) => rows.map((r) => r.map((v) => cell(v).replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n');
+
+/* ---------- tách dữ liệu thành các bảng trên Firestore ---------- */
+export const OPEN_COLS = ['accounts', 'projects', 'installments', 'payables', 'transactions'];
+export const PAY_COLS = ['employees', 'payslips', 'salaryTx'];
+/** Khoản lương được cất riêng để người không có quyền xem lương không đọc được, kể cả khoản ghi tay. */
+export const isSalary = (t) => t.refKind === 'salary' || /lương|luong/i.test(String(t.category).normalize('NFC'));
+/** JSON có thứ tự khóa cố định để so sánh hai bản. */
+export const stable = (o) => JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))));
+
+export function toCollections(data) {
+  const src = { ...data, transactions: data.transactions.filter((t) => !isSalary(t)), salaryTx: data.transactions.filter(isSalary) };
+  return Object.fromEntries([...OPEN_COLS, ...PAY_COLS].map((c) => [c, Object.fromEntries(src[c].map((x) => [x.id, stable(x)]))]));
+}
+export function fromCollections(cols) {
+  const list = (c) => Object.values(cols[c] || {}).map((v) => JSON.parse(v));
+  const d = emptyData();
+  for (const c of [...OPEN_COLS, ...PAY_COLS]) if (c !== 'salaryTx' && c !== 'transactions') d[c] = list(c);
+  d.transactions = [...list('transactions'), ...list('salaryTx')];
+  const name = (x) => x.name || x.month || '';
+  for (const c of ['accounts', 'projects', 'employees']) d[c].sort((a, b) => name(a).localeCompare(name(b), 'vi'));
+  for (const c of ['installments', 'payables']) d[c].sort((a, b) => (a.due < b.due ? -1 : 1));
+  return d;
+}
+/** Danh sách thay đổi giữa bản máy chủ và bản mới. Bỏ qua bảng mà máy này chưa được đọc. */
+export function diffCollections(base, next) {
+  const ops = [];
+  for (const col of Object.keys(next)) {
+    const old = base[col];
+    if (!old) { for (const id of Object.keys(next[col])) ops.push({ col, id, value: next[col][id] }); continue; }
+    for (const id of Object.keys(next[col])) if (old[id] !== next[col][id]) ops.push({ col, id, value: next[col][id] });
+    for (const id of Object.keys(old)) if (!(id in next[col])) ops.push({ col, id, value: null });
+  }
+  return ops;
+}
+
+/* ---------- vai trò ---------- */
+export const ROLES = { owner: 'Chủ sở hữu', ketoan: 'Kế toán', thuchi: 'Nhập thu chi', xem: 'Chỉ xem' };
+export const canPay = (r) => r === 'owner' || r === 'ketoan';
+export const canEdit = (r) => canPay(r) || r === 'thuchi';

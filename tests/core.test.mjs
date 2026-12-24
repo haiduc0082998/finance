@@ -52,3 +52,29 @@ test('sao lưu hỏng bị từ chối', () => {
 test('CSV chặn công thức, giữ số âm', () => {
   assert.equal(C.toCSV([['=1+1', -5, 'a,"b"']]), '\ufeff\'=1+1,-5,"a,""b"""');
 });
+
+test('khoản lương được cất riêng, kể cả khoản ghi tay', () => {
+  const d = sampleData(T); d.transactions.push({ id: 'x', category: 'Thưởng lương tháng 13', refKind: '' });
+  const c = C.toCollections(d);
+  assert.ok(c.salaryTx.t9 && c.salaryTx.x); assert.ok(!c.transactions.t9 && !c.transactions.x);
+});
+test('tách rồi ghép lại không mất dòng nào', () => {
+  const d = sampleData(T); const c = C.toCollections(d); const back = C.fromCollections(c);
+  assert.equal(C.checkBackup(back), ''); assert.deepEqual(C.diffCollections(c, C.toCollections(back)), []);
+});
+test('chỉ ghi dòng đã đổi; người không có quyền lương không xóa nhầm lương', () => {
+  const d = sampleData(T); const base = C.toCollections(d);
+  for (const k of C.PAY_COLS) delete base[k];
+  const mine = C.fromCollections(base); mine.payables[0].note = 'mới';
+  const ops = C.diffCollections(base, C.toCollections(mine));
+  assert.deepEqual(ops.map((o) => [o.col, o.id]), [['payables', 'n1']]);
+});
+test('đổi danh mục sang lương thì chuyển bảng', () => {
+  const d = sampleData(T); const base = C.toCollections(d); d.transactions.find((t) => t.id === 't4').category = 'Lương';
+  const ops = C.diffCollections(base, C.toCollections(d));
+  assert.deepEqual(ops.map((o) => [o.col, o.id, !!o.value]), [['transactions', 't4', false], ['salaryTx', 't4', true]]);
+});
+test('hai người cùng ghi một khoản thì hiện thanh toán thừa', () => {
+  const d = sampleData(T); d.transactions.push({ ...d.transactions[0], id: 'trung' });
+  const s = C.status(d, 'receivable', d.installments[0], T); assert.equal(s.state, 'over'); assert.equal(s.left, -120000000);
+});
